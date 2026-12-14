@@ -2,7 +2,7 @@ all: adb-mobile libsdl ffmpeg scrcpy scrcpy-server ish
 
 scrcpy-config:
 	cd ../scrcpy && PKG_CONFIG_PATH=$$PWD/../porting/libs/lib/pkgconfig:$$PKG_CONFIG_PATH \
-		meson setup x --reconfigure --buildtype=release --strip -Db_lto=true -Dusb=false -Dvideotoolbox=false -Dvaapi=false -Dd3d11va=false -Dv4l2=false
+		meson setup x $$([ -d x ] && echo --reconfigure) --buildtype=release --strip -Db_lto=true -Dusb=false -Dvideotoolbox=false -Dvaapi=false -Dd3d11va=false -Dv4l2=false -Dcompile_server=false
 
 mkdir-output:
 	[[ ! -d libs ]] && mkdir -pv libs || echo ""

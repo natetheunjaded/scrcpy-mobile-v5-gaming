@@ -18,7 +18,11 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          brew install cmake meson ninja pkg-config go openjdk@17 fmt googletest
+          brew install cmake meson ninja pkg-config go openjdk@17 fmt googletest yasm nasm ffmpeg
+          mkdir -p /tmp/bin
+          curl -fL "https://raw.githubusercontent.com/FFmpeg/gas-preprocessor/master/gas-preprocessor.pl" -o /tmp/bin/gas-preprocessor.pl
+          chmod +x /tmp/bin/gas-preprocessor.pl
+          echo "/tmp/bin" >> $GITHUB_PATH
           brew unlink protobuf || true
           brew tap-new local/adb --no-git
           cp external/adb-mobile/porting/protobuf.rb "$(brew --repository local/adb)/Formula/protobuf.rb"
