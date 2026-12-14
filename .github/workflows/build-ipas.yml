@@ -1,0 +1,90 @@
+name: Build Scrcpy Remote IPAs (v5.0.1 Gaming No-Menu)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-ipas:
+    runs-on: macos-15
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          brew install cmake meson ninja pkg-config go openjdk@17 fmt googletest
+          brew unlink protobuf || true
+          brew install external/adb-mobile/porting/protobuf.rb
+          echo "JAVA_HOME=$(brew --prefix openjdk@17)" >> $GITHUB_ENV
+          echo "$(brew --prefix openjdk@17)/bin" >> $GITHUB_PATH
+
+      - name: Build porting dependencies & scrcpy v5.0.1 libs
+        run: |
+          mkdir -pv output/iphone output/android
+          make -C porting adb-mobile
+          make -C porting libsdl
+          make -C porting ffmpeg
+          make -C porting openssl
+          make -C porting vncclient
+          make -C porting tsnet-forwarder
+          make -C porting scrcpy
+
+      - name: Build scrcpy-server v5.0.1 (with gaming touch patch)
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+        run: |
+          make -C porting scrcpy-server
+
+      - name: Build Scrcpy Remote v5 (scrcpy-app) unsigned IPA
+        run: |
+          xcodebuild \
+            -project "scrcpy-app/Scrcpy Remote.xcodeproj" \
+            -scheme "Scrcpy Remote" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/scrcpy-app \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+          mkdir -p build/ipa-v5/Payload
+          cp -R "build/scrcpy-app/Build/Products/Release-iphoneos/Scrcpy Remote.app" build/ipa-v5/Payload/
+          # Remove iOS 18+ LiveActivityWidget extension for clean iOS 15.0+ installation
+          rm -rf "build/ipa-v5/Payload/Scrcpy Remote.app/PlugIns"
+          (cd build/ipa-v5 && zip -qr ../ScrcpyRemote-v5-NoMenu.ipa Payload)
+
+      - name: Build Scrcpy Legacy v5 (scrcpy-ios) unsigned IPA
+        run: |
+          xcodebuild \
+            -project "scrcpy-ios/scrcpy-ios.xcodeproj" \
+            -scheme "scrcpy-ios" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/scrcpy-ios \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+          mkdir -p build/ipa-legacy/Payload
+          cp -R "build/scrcpy-ios/Build/Products/Release-iphoneos/scrcpy-ios.app" build/ipa-legacy/Payload/
+          (cd build/ipa-legacy && zip -qr ../ScrcpyLegacy-v5-NoMenu.ipa Payload)
+
+      - name: Upload both unsigned IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scrcpy-v5-Gaming-NoMenu-IPAs
+          path: |
+            build/ScrcpyRemote-v5-NoMenu.ipa
+            build/ScrcpyLegacy-v5-NoMenu.ipa
