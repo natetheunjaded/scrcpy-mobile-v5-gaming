@@ -28,7 +28,11 @@ jobs:
           echo "$(brew --prefix openjdk@17)/bin" >> $GITHUB_PATH
 
       - name: Build porting dependencies & scrcpy v5.0.1 libs
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
+          # Ensure protobuf tag v28.3 is fetched (shallow submodule checkout omits tags)
+          git -C external/adb-mobile/external/protobuf fetch --depth 1 origin tag v28.3 || git -C external/adb-mobile/external/protobuf fetch --tags origin
           mkdir -pv output/iphone output/android
           make -C porting adb-mobile
           make -C porting libsdl
