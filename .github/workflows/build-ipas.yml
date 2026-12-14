@@ -23,6 +23,12 @@ jobs:
           brew tap-new local/adb --no-git
           cp external/adb-mobile/porting/protobuf.rb "$(brew --repository local/adb)/Formula/protobuf.rb"
           brew install local/adb/protobuf
+          # Replace bottle's protoc (linked to old abseil 2407) with official static protoc 28.3 binary
+          curl -fL "https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-osx-universal_binary.zip" -o /tmp/protoc-28.3.zip
+          unzip -qo /tmp/protoc-28.3.zip -d /tmp/protoc-28.3
+          chmod +x /tmp/protoc-28.3/bin/protoc
+          cp -f /tmp/protoc-28.3/bin/protoc "$(brew --prefix protobuf)/bin/protoc"
+          cp -f /tmp/protoc-28.3/bin/protoc "$(brew --prefix protobuf)/bin/protoc-28.3.0"
           protoc --version
           echo "JAVA_HOME=$(brew --prefix openjdk@17)" >> $GITHUB_ENV
           echo "$(brew --prefix openjdk@17)/bin" >> $GITHUB_PATH
