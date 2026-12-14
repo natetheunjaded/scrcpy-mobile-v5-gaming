@@ -37,7 +37,15 @@ jobs:
           echo "JAVA_HOME=$(brew --prefix openjdk@17)" >> $GITHUB_ENV
           echo "$(brew --prefix openjdk@17)/bin" >> $GITHUB_PATH
 
-      - name: Build porting dependencies & scrcpy v5.0.1 libs
+      - name: Restore cached heavy base libs (adb, sdl3, ffmpeg, openssl, vncclient)
+        id: cache-base-libs
+        uses: actions/cache@v4
+        with:
+          path: porting/libs
+          key: base-libs-v1-${{ runner.os }}-${{ hashFiles('porting/scripts/make-ffmpeg.sh', 'porting/scripts/make-libsdl.sh', 'porting/scripts/make-vncclient.sh') }}
+
+      - name: Build heavy base libs (adb-mobile, libsdl, ffmpeg, openssl, vncclient)
+        if: steps.cache-base-libs.outputs.cache-hit != 'true'
         env:
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
@@ -49,6 +57,13 @@ jobs:
           make -C porting ffmpeg
           make -C porting openssl
           make -C porting vncclient
+
+      - name: Build tsnet-forwarder and scrcpy v5.0.1 static lib
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+        run: |
+          mkdir -pv output/iphone output/android porting/libs/iphoneos/arm64 porting/libs/iphonesimulator/arm64 porting/libs/iphonesimulator/x86_64 porting/libs/include
+          (cd porting/libtsnet && go mod tidy)
           make -C porting tsnet-forwarder
           make -C porting scrcpy
 
