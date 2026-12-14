@@ -66,7 +66,7 @@ jobs:
             mv /opt/homebrew/include/openssl.bak /opt/homebrew/include/openssl
           fi
           # Fail fast if libadb.a was not actually built into libadb-full.a
-          ar t porting/libs/iphoneos/arm64/libadb-full.a | grep -q "adb_porting"
+          ar t porting/libs/iphoneos/arm64/libadb-full.a | grep -q "commandline.cpp.o"
           make -C porting libsdl
           make -C porting ffmpeg
           make -C porting openssl
