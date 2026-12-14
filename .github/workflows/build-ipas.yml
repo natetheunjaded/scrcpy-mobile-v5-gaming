@@ -18,7 +18,7 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          brew install cmake meson ninja pkg-config go openjdk@17 fmt googletest yasm nasm ffmpeg
+          brew install cmake meson ninja pkg-config go openjdk@17 fmt googletest yasm nasm
           mkdir -p /tmp/bin
           curl -fL "https://raw.githubusercontent.com/FFmpeg/gas-preprocessor/master/gas-preprocessor.pl" -o /tmp/bin/gas-preprocessor.pl
           chmod +x /tmp/bin/gas-preprocessor.pl
@@ -39,10 +39,10 @@ jobs:
 
       - name: Restore cached heavy base libs (adb, sdl3, ffmpeg, openssl, vncclient)
         id: cache-base-libs
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: porting/libs
-          key: base-libs-v1-${{ runner.os }}-${{ hashFiles('porting/scripts/make-ffmpeg.sh', 'porting/scripts/make-libsdl.sh', 'porting/scripts/make-vncclient.sh') }}
+          key: base-libs-v2-${{ runner.os }}-${{ hashFiles('porting/scripts/make-ffmpeg.sh', 'porting/scripts/make-libsdl.sh', 'porting/scripts/make-vncclient.sh') }}
 
       - name: Build heavy base libs (adb-mobile, libsdl, ffmpeg, openssl, vncclient)
         if: steps.cache-base-libs.outputs.cache-hit != 'true'
@@ -51,17 +51,32 @@ jobs:
         run: |
           # Ensure protobuf tag v28.3 is fetched (shallow submodule checkout omits tags)
           git -C external/adb-mobile/external/protobuf fetch --depth 1 origin tag v28.3 || git -C external/adb-mobile/external/protobuf fetch --tags origin
+          # Avoid Homebrew OpenSSL headers colliding with android-tools' bundled BoringSSL
+          brew unlink openssl@3 || true
+          # Provide matching abseil headers from protobuf v28.3 submodule (Homebrew abseil 2026 removed if_constexpr.h)
+          ABSL_INC="$PWD/external/adb-mobile/external/protobuf/third_party/abseil-cpp"
           mkdir -pv output/iphone output/android porting/libs/iphoneos/arm64 porting/libs/iphonesimulator/arm64 porting/libs/iphonesimulator/x86_64 porting/libs/include
-          make -C porting adb-mobile
+          CXXFLAGS="-I$ABSL_INC" make -C porting adb-mobile
+          # Fail fast if libadb.a was not actually built into libadb-full.a
+          ar t porting/libs/iphoneos/arm64/libadb-full.a | grep -q "adb_porting"
           make -C porting libsdl
           make -C porting ffmpeg
           make -C porting openssl
           make -C porting vncclient
 
+      - name: Save cached heavy base libs
+        if: steps.cache-base-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: porting/libs
+          key: base-libs-v2-${{ runner.os }}-${{ hashFiles('porting/scripts/make-ffmpeg.sh', 'porting/scripts/make-libsdl.sh', 'porting/scripts/make-vncclient.sh') }}
+
       - name: Build tsnet-forwarder and scrcpy v5.0.1 static lib
         env:
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
+          # Install host ffmpeg now (after adb-mobile) so meson setup x finds libav* pkg-config files
+          brew install ffmpeg
           mkdir -pv output/iphone output/android porting/libs/iphoneos/arm64 porting/libs/iphonesimulator/arm64 porting/libs/iphonesimulator/x86_64 porting/libs/include
           (cd porting/libtsnet && go mod tidy)
           make -C porting tsnet-forwarder
@@ -75,13 +90,14 @@ jobs:
 
       - name: Build Scrcpy Remote v5 (scrcpy-app) unsigned IPA
         run: |
+          # Main app target already uses IPHONEOS_DEPLOYMENT_TARGET=15.0 in project.pbxproj;
+          # do not override globally so LiveActivityWidget compiles cleanly (and is stripped before zipping).
           xcodebuild \
             -project "scrcpy-app/Scrcpy Remote.xcodeproj" \
             -scheme "Scrcpy Remote" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build/scrcpy-app \
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
