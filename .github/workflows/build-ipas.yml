@@ -53,10 +53,16 @@ jobs:
           git -C external/adb-mobile/external/protobuf fetch --depth 1 origin tag v28.3 || git -C external/adb-mobile/external/protobuf fetch --tags origin
           # Avoid Homebrew OpenSSL headers colliding with android-tools' bundled BoringSSL
           brew unlink openssl@3 || true
+          if [ -e /opt/homebrew/include/openssl ]; then
+            mv /opt/homebrew/include/openssl /opt/homebrew/include/openssl.bak
+          fi
           # Provide matching abseil headers from protobuf v28.3 submodule (Homebrew abseil 2026 removed if_constexpr.h)
           ABSL_INC="$PWD/external/adb-mobile/external/protobuf/third_party/abseil-cpp"
           mkdir -pv output/iphone output/android porting/libs/iphoneos/arm64 porting/libs/iphonesimulator/arm64 porting/libs/iphonesimulator/x86_64 porting/libs/include
           CXXFLAGS="-I$ABSL_INC" make -C porting adb-mobile
+          if [ -e /opt/homebrew/include/openssl.bak ]; then
+            mv /opt/homebrew/include/openssl.bak /opt/homebrew/include/openssl
+          fi
           # Fail fast if libadb.a was not actually built into libadb-full.a
           ar t porting/libs/iphoneos/arm64/libadb-full.a | grep -q "adb_porting"
           make -C porting libsdl
