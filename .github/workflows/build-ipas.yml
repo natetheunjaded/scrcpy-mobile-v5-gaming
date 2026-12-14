@@ -56,6 +56,8 @@ jobs:
           if [ -e /opt/homebrew/include/openssl ]; then
             mv /opt/homebrew/include/openssl /opt/homebrew/include/openssl.bak
           fi
+          # Fix dangling reference to temporary std::nullopt in commandline.cpp (crashes Apple Clang 21)
+          sed -i '' 's/return std::nullopt;/return features;/g' external/adb-mobile/porting/adb/client/commandline.cpp
           # Provide matching abseil headers from protobuf v28.3 submodule (Homebrew abseil 2026 removed if_constexpr.h)
           ABSL_INC="$PWD/external/adb-mobile/external/protobuf/third_party/abseil-cpp"
           mkdir -pv output/iphone output/android porting/libs/iphoneos/arm64 porting/libs/iphonesimulator/arm64 porting/libs/iphonesimulator/x86_64 porting/libs/include
