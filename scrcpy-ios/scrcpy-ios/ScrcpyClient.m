@@ -60,10 +60,8 @@ void ScrcpyUpdateStatus(enum ScrcpyStatus status, const char *message) {
 }
 
 // Weak/default porting hooks required by scrcpy v5 porting layer when linked into legacy scrcpy-ios
-int ScrcpyEnableHardwareDecoding(void) { return 0; }
 void ScrcpyTryResetVideo(void) {}
 bool GetUpdateApplicationBackgroundState(bool update) { (void)update; return false; }
-void *ScrcpyHandleFrame(void *pending_frame) { return pending_frame; }
 
 float screen_scale(void) {
     if ([UIScreen.mainScreen respondsToSelector:@selector(nativeScale)]) {
@@ -455,10 +453,14 @@ void ScrcpyHandleFrame(AVFrame *frame) {
     for (int i = 0; i < argc; i++) {
         argv[i] = strdup(commands[i].UTF8String);
     }
-    char *output_message;
-    int code = adb_commandline_porting(argc, (const char **)argv, &output_message);
+    char *output_message = NULL;
+    size_t output_size = 0;
+    int code = adb_commandline_porting(&output_message, &output_size, argc, (const char **)argv);
     if (message != nil)
         *message = output_message == NULL ? nil : [NSString stringWithUTF8String:output_message];
+    if (output_message != NULL) {
+        free(output_message);
+    }
     return (NSInteger)code;
 }
 
@@ -466,7 +468,7 @@ void ScrcpyHandleFrame(AVFrame *frame) {
 
 -(NSArray *)defaultScrcpyOptions {
     return @[ @"--verbosity=debug", @"--shortcut-mod=lctrl+rctrl",
-              @"--fullscreen", @"--display-buffer=33",
+              @"--fullscreen", @"--video-buffer=0",
               /** @"--video-codec=h265", **/ @"--video-bit-rate=4M",
               @"--audio-bit-rate=128K", @"--audio-buffer=60", @"--no-audio",
               @"--max-fps=60", @"--print-fps" ];
