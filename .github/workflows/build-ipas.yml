@@ -83,6 +83,19 @@ jobs:
         env:
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
+          # Rebuild adb-mobile cleanly with zstd (-DZSTD_BUILD_PROGRAMS=OFF) and exact abseil 20240722.0 headers
+          git -C external/adb-mobile/external/protobuf fetch --depth 1 origin tag v28.3 || git -C external/adb-mobile/external/protobuf fetch --tags origin
+          git -C external/adb-mobile/external/protobuf/third_party/abseil-cpp fetch --depth 1 origin tag 20240722.0 || git -C external/adb-mobile/external/protobuf/third_party/abseil-cpp fetch --tags origin
+          sed -i '' 's|-DDEPLOYMENT_TARGET=\$DEPLOYMENT_TARGET;|-DDEPLOYMENT_TARGET=\$DEPLOYMENT_TARGET -DZSTD_BUILD_PROGRAMS=OFF;|' external/adb-mobile/porting/scripts/make-zstd.sh
+          sed -i '' 's/return std::nullopt;/return features;/g' external/adb-mobile/porting/adb/client/commandline.cpp
+          [ -e /opt/homebrew/include/openssl ] && mv /opt/homebrew/include/openssl /opt/homebrew/include/openssl.bak
+          [ -e /opt/homebrew/include/absl ] && mv /opt/homebrew/include/absl /opt/homebrew/include/absl.bak
+          ABSL_INC="$PWD/external/adb-mobile/external/protobuf/third_party/abseil-cpp"
+          CXXFLAGS="-I$ABSL_INC" make -C porting adb-mobile
+          [ -e /opt/homebrew/include/openssl.bak ] && mv /opt/homebrew/include/openssl.bak /opt/homebrew/include/openssl
+          [ -e /opt/homebrew/include/absl.bak ] && mv /opt/homebrew/include/absl.bak /opt/homebrew/include/absl
+          ar t porting/libs/iphoneos/arm64/libadb-full.a | grep -q "commandline.cpp.o"
+          ar t porting/libs/iphoneos/arm64/libadb-full.a | grep -q "zstd_compress"
           # Rebuild libvncclient cleanly without accidentally picking up macOS host libgcrypt/libjpeg/liblzo
           sed -i '' 's|cmake -DCMAKE_BUILD_TYPE=Debug ..|cmake -DCMAKE_BUILD_TYPE=Debug -DWITH_GCRYPT=OFF -DWITH_JPEG=OFF -DWITH_LZO=OFF -DWITH_GNUTLS=OFF -DWITH_PNG=OFF -DWITH_SASL=OFF -DWITH_SDL=OFF -DWITH_GTK=OFF -DWITH_FFMPEG=OFF ..|' porting/scripts/make-vncclient.sh
           make -C porting vncclient
