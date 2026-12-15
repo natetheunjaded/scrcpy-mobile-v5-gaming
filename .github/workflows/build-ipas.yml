@@ -154,9 +154,11 @@ jobs:
           (cd build/ipa-legacy && zip -qr ../ScrcpyLegacy-v5-NoMenu.ipa Payload)
 
       - name: Upload both unsigned IPAs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Scrcpy-v5-Gaming-NoMenu-IPAs
+          if-no-files-found: ignore
           path: |
             build/ScrcpyRemote-v5-NoMenu.ipa
             build/ScrcpyLegacy-v5-NoMenu.ipa
