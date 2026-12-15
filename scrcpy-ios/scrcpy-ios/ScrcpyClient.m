@@ -62,7 +62,7 @@ void ScrcpyUpdateStatus(enum ScrcpyStatus status, const char *message) {
 // Weak/default porting hooks required by scrcpy v5 porting layer when linked into legacy scrcpy-ios
 void ScrcpyTryResetVideo(void) {}
 bool GetUpdateApplicationBackgroundState(bool update) { (void)update; return false; }
-float ScrcpyAudioVolumeScale(void) { return 1.0f; }
+float ScrcpyAudioVolumeScale(float volume_scale) { (void)volume_scale; return 1.0f; }
 
 float screen_scale(void) {
     if ([UIScreen.mainScreen respondsToSelector:@selector(nativeScale)]) {
